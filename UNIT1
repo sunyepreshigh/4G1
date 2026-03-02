@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>词语气球大挑战 - Word Balloon Challenge</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(to bottom, #87CEEB, #E0F7FA);
+            height: 100vh;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .balloon {
+            position: absolute;
+            width: 120px;
+            height: 140px;
+            background-color: #ff6b6b;
+            border-radius: 50% 50% 50% 50% / 40% 40% 60% 60%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: inset -10px -10px 20px rgba(0,0,0,0.1);
+            animation: sway 3s ease-in-out infinite alternate;
+            z-index: 10;
+        }
+
+        .balloon::after {
+            content: '';
+            position: absolute;
+            bottom: -20px;
+            left: 50%;
+            width: 2px;
+            height: 30px;
+            background: rgba(255,255,255,0.7);
+            transform: translateX(-50%);
+        }
+
+        @keyframes sway {
+            from { transform: translateX(-10px) rotate(-5deg); }
+            to { transform: translateX(10px) rotate(5deg); }
+        }
+
+        .word-btn {
+            transition: all 0.2s;
+            touch-action: manipulation;
+        }
+
+        .word-btn:active {
+            transform: scale(0.9);
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        .stat-card {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 10px 20px;
+            border-radius: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            font-weight: bold;
+            font-size: 1.2rem;
+            color: #2c3e50;
+        }
+
+        #word-bank {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 15px;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+            gap: 10px;
+            border-top: 4px solid #3498db;
+            max-height: 40%;
+            overflow-y: auto;
+            z-index: 100;
+        }
+
+        .pinyin {
+            font-size: 0.7rem;
+            display: block;
+            color: #7f8c8d;
+        }
+
+        #start-screen, #game-over {
+            position: absolute;
+            inset: 0;
+            background: rgba(0,0,0,0.8);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 200;
+            text-align: center;
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-layer">
+        <div class="stat-card">得分: <span id="score-val">0</span></div>
+        <div class="stat-card">生命: <span id="lives-val">❤️❤️❤️</span></div>
+    </div>
+
+    <div id="start-screen">
+        <h1 class="text-5xl font-bold mb-6" style="font-family: 'ZCOOL KuaiLe';">词语气球大挑战</h1>
+        <p class="mb-8 text-xl">点击下方词语，消除对应气球！<br><span class="text-sm text-yellow-300">消得越快，出现得越快！</span></p>
+        <button onclick="startGame()" class="bg-yellow-400 hover:bg-yellow-500 text-blue-900 px-8 py-4 rounded-full text-2xl font-bold transition">开始游戏</button>
+    </div>
+
+    <div id="game-over" class="hidden">
+        <h2 class="text-6xl font-bold mb-4">游戏结束</h2>
+        <p class="text-2xl mb-6">你的最终得分: <span id="final-score">0</span></p>
+        <button onclick="location.reload()" class="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-full text-2xl font-bold transition">重新挑战</button>
+    </div>
+
+    <div id="word-bank"></div>
+</div>
+
+<script>
+    const wordData = [
+        { cn: "教练", py: "jiào liàn", en: "Coach" },
+        { cn: "游戏", py: "yóu xì", en: "Game" },
+        { cn: "练习", py: "liàn xí", en: "Practice" },
+        { cn: "很累", py: "hěn lèi", en: "Very Tired" },
+        { cn: "努力", py: "nǔ lì", en: "Hard-working" },
+        { cn: "勇敢", py: "yǒng gǎn", en: "Brave" },
+        { cn: "挑战", py: "tiǎo zhàn", en: "Challenge" },
+        { cn: "健康", py: "jiàn kāng", en: "Healthy" },
+        { cn: "准备", py: "zhǔn bèi", en: "Prepare" },
+        { cn: "篮球", py: "lán qiú", en: "Basketball" },
+        { cn: "紧张", py: "jǐn zhāng", en: "Nervous" },
+        { cn: "医生", py: "yī shēng", en: "Doctor" },
+        { cn: "坚持", py: "jiān chí", en: "Persist" },
+        { cn: "放弃", py: "fàng qì", en: "Give up" },
+        { cn: "成功", py: "chéng gōng", en: "Success" },
+        { cn: "鼓励", py: "gǔ lì", en: "Encourage" },
+        { cn: "比赛", py: "bǐ sài", en: "Match/Game" },
+        { cn: "照顾", py: "zhào gù", en: "Take care of" },
+        { cn: "病人", py: "bìng rén", en: "Patient" }
+    ];
+
+    let score = 0;
+    let lives = 3;
+    let gameActive = false;
+    let activeBalloons = [];
+    let speedMultiplier = 0.4; 
+    const MAX_BALLOONS_ON_SCREEN = 3; 
+
+    const colors = ['#FF6B6B', '#4ECDC4', '#FFD93D', '#6BCB77', '#4D96FF', '#9B59B6', '#E67E22'];
+
+    function initWordBank() {
+        const bank = document.getElementById('word-bank');
+        bank.innerHTML = '';
+        const shuffled = [...wordData].sort(() => Math.random() - 0.5);
+        
+        shuffled.forEach(item => {
+            const btn = document.createElement('button');
+            btn.className = "word-btn bg-white border-2 border-blue-400 rounded-lg p-2 hover:bg-blue-50 flex flex-col items-center justify-center shadow-sm";
+            btn.innerHTML = `
+                <span class="pinyin font-medium">${item.py}</span>
+                <span class="text-lg font-bold text-gray-800">${item.cn}</span>
+            `;
+            btn.onclick = () => checkMatch(item.cn);
+            bank.appendChild(btn);
+        });
+    }
+
+    function startGame() {
+        document.getElementById('start-screen').classList.add('hidden');
+        gameActive = true;
+        initWordBank();
+        
+        // 【优化】立即生成第一个气球
+        createBalloon();
+        
+        // 【优化】迅速填充后续气球，直到上限
+        requestBalloonSpawn(200); // 使用更短的初始延迟
+        
+        gameLoop();
+    }
+
+    function createBalloon() {
+        if (!gameActive || activeBalloons.length >= MAX_BALLOONS_ON_SCREEN) return;
+
+        const randomWord = wordData[Math.floor(Math.random() * wordData.length)];
+        const balloon = document.createElement('div');
+        const color = colors[Math.floor(Math.random() * colors.length)];
+        
+        balloon.className = 'balloon';
+        balloon.style.backgroundColor = color;
+        balloon.style.left = Math.random() * (window.innerWidth - 130) + 'px';
+        balloon.style.bottom = '-180px';
+        balloon.innerHTML = `<span class="px-2 text-center text-sm leading-tight">${randomWord.en}</span>`;
+        
+        balloon.dataset.match = randomWord.cn;
+        
+        document.getElementById('game-container').appendChild(balloon);
+        activeBalloons.push({
+            element: balloon,
+            y: -180,
+            speed: (Math.random() * 0.3 + 0.4) * speedMultiplier
+        });
+    }
+
+    /**
+     * @param {number} delay 延迟时间
+     */
+    function requestBalloonSpawn(delay = 1000) {
+        if (!gameActive) return;
+
+        const spaceLeft = MAX_BALLOONS_ON_SCREEN - activeBalloons.length;
+        if (spaceLeft > 0) {
+            setTimeout(() => {
+                if (gameActive && activeBalloons.length < MAX_BALLOONS_ON_SCREEN) {
+                    createBalloon();
+                    // 继续请求补给，直到满载
+                    requestBalloonSpawn(delay);
+                }
+            }, delay); 
+        }
+    }
+
+    function gameLoop() {
+        if (!gameActive) return;
+
+        for (let i = activeBalloons.length - 1; i >= 0; i--) {
+            const b = activeBalloons[i];
+            b.y += b.speed;
+            b.element.style.bottom = b.y + 'px';
+
+            if (b.y > window.innerHeight - 200) {
+                loseLife();
+                removeBalloon(i);
+                requestBalloonSpawn(500); // 飞走后补给稍微快一点
+            }
+        }
+
+        requestAnimationFrame(gameLoop);
+    }
+
+    function checkMatch(chineseWord) {
+        if (!gameActive) return;
+
+        let foundIndex = -1;
+        let lowestY = -2000;
+
+        for (let i = 0; i < activeBalloons.length; i++) {
+            if (activeBalloons[i].element.dataset.match === chineseWord) {
+                if (activeBalloons[i].y > lowestY) {
+                    lowestY = activeBalloons[i].y;
+                    foundIndex = i;
+                }
+            }
+        }
+
+        if (foundIndex !== -1) {
+            score += 10;
+            document.getElementById('score-val').innerText = score;
+            
+            const el = activeBalloons[foundIndex].element;
+            el.style.transform = 'scale(1.4)';
+            el.style.opacity = '0';
+            el.style.transition = '0.2s';
+            
+            setTimeout(() => {
+                removeBalloon(foundIndex);
+                // 【优化】玩家点破后，系统快速补位
+                requestBalloonSpawn(300); 
+            }, 200);
+        }
+    }
+
+    function removeBalloon(index) {
+        if (activeBalloons[index]) {
+            activeBalloons[index].element.remove();
+            activeBalloons.splice(index, 1);
+        }
+    }
+
+    function loseLife() {
+        lives--;
+        let heartStr = "";
+        for(let i=0; i<lives; i++) heartStr += "❤️";
+        document.getElementById('lives-val').innerText = heartStr || "💔";
+
+        if (lives <= 0) {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        gameActive = false;
+        document.getElementById('game-over').classList.remove('hidden');
+        document.getElementById('final-score').innerText = score;
+    }
+
+    window.onresize = () => {
+        if (gameActive) {
+            activeBalloons.forEach(b => {
+                const maxLeft = window.innerWidth - 130;
+                if (parseInt(b.element.style.left) > maxLeft) {
+                    b.element.style.left = maxLeft + 'px';
+                }
+            });
+        }
+    };
+</script>
+</body>
+</html>
